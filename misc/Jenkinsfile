@@ -2,7 +2,7 @@ node {
    def commit_id
    stage('Preparation') {
      checkout scm
-     sh "git rev-parse --short HEAD > .git/commit-id"                        
+     sh "git rev-parse --short HEAD > .git/commit-id"
      commit_id = readFile('.git/commit-id').trim()
    }
    stage('test') {
@@ -12,8 +12,17 @@ node {
      }
    }
    stage('docker build/push') {
-     docker.withRegistry('https://index.docker.io/v2/', 'CICD') {
-       def app = docker.build("deepsinghaman/nodejs:${commit_id}", '.').push()
+     withEnv(["IMAGE=deepsinghaman/nodejs:${commit_id}"]) {
+       withCredentials([usernamePassword(credentialsId: 'CICD',
+                                         usernameVariable: 'DOCKER_USER',
+                                         passwordVariable: 'DOCKER_PASS')]) {
+         sh '''
+           echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+           docker build -t "$IMAGE" .
+           docker push "$IMAGE"
+           docker logout
+         '''
+       }
      }
    }
 }
